@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../services/openrouter_service.dart';
+import '../services/mcp_service.dart';
 
 class ChatScreen extends StatefulWidget {
   @override
@@ -10,13 +12,16 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _controller = TextEditingController();
   final List<Map<String, String>> _messages = [];
   late OpenRouterService _openRouterService;
+  late McpService _mcpService;
   bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    // In a real app, you'd get this from an environment variable or secure storage
-    _openRouterService = OpenRouterService(apiKey: 'YOUR_OPENROUTER_API_KEY');
+    _openRouterService = OpenRouterService(
+        apiKey: dotenv.env['OPENROUTER_API_KEY'] ?? 'YOUR_OPENROUTER_API_KEY_NOT_SET');
+    _mcpService = McpService(
+        zapierApiKey: dotenv.env['ZAPIER_NLA_API_KEY'] ?? 'YOUR_ZAPIER_NLA_API_KEY_NOT_SET');
   }
 
   void _sendMessage() async {
@@ -30,10 +35,30 @@ class _ChatScreenState extends State<ChatScreen> {
     String userText = _controller.text;
     _controller.clear();
 
-    final response = await _openRouterService.getChatCompletion(_messages);
+    // Example of how to use OpenRouter
+    final openRouterResponse = await _openRouterService.getChatCompletion(_messages);
+
+    // Example of how to use Zapier MCP (NLA)
+    // You would typically parse the user's intent and decide whether to call MCP
+    // For demonstration, let's assume a specific keyword triggers a Zapier action
+    if (userText.toLowerCase().contains('list my zaps')) {
+      try {
+        final actions = await _mcpService.listActions();
+        setState(() {
+          _messages.add({'role': 'assistant', 'content': 'Available Zapier actions: ${actions.map((e) => e['description']).join(', ')}'});
+        });
+      } catch (e) {
+        setState(() {
+          _messages.add({'role': 'assistant', 'content': 'Error listing Zapier actions: $e'});
+        });
+      }
+    } else {
+      setState(() {
+        _messages.add({'role': 'assistant', 'content': openRouterResponse});
+      });
+    }
 
     setState(() {
-      _messages.add({'role': 'assistant', 'content': response});
       _isLoading = false;
     });
   }
